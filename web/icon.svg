@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
+  <defs>
+    <linearGradient id="bg-grad" x1="64" y1="32" x2="448" y2="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E2332" />
+      <stop offset="55%" stop-color="#131620" />
+      <stop offset="100%" stop-color="#0B0D14" />
+    </linearGradient>
+    <radialGradient id="glow-blue" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(156 144) rotate(45) scale(280)">
+      <stop offset="0%" stop-color="#4F6DF5" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#4F6DF5" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="glow-orange" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(364 368) rotate(45) scale(220)">
+      <stop offset="0%" stop-color="#F97316" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#F97316" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="ring-grad" x1="256" y1="108" x2="128" y2="390" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#818CF8" />
+      <stop offset="48%" stop-color="#4F6DF5" />
+      <stop offset="100%" stop-color="#2563EB" />
+    </linearGradient>
+    <linearGradient id="pulse-grad" x1="170" y1="268" x2="342" y2="232" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FB923C" />
+      <stop offset="50%" stop-color="#F97316" />
+      <stop offset="100%" stop-color="#EA580C" />
+    </linearGradient>
+    <linearGradient id="border-grad" x1="256" y1="0" x2="256" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.16" />
+      <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.04" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.08" />
+    </linearGradient>
+    <filter id="pulse-glow" x="110" y="136" width="292" height="236" filterUnits="userSpaceOnUse">
+      <feGaussianBlur stdDeviation="10" result="blur" />
+      <feColorMatrix in="blur" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 0.45 0" result="softBlur" />
+      <feMerge>
+        <feMergeNode in="softBlur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+  <rect id="background" width="512" height="512" rx="114" fill="url(#bg-grad)" />
+  <rect width="512" height="512" rx="114" fill="url(#glow-blue)" />
+  <rect width="512" height="512" rx="114" fill="url(#glow-orange)" />
+  <rect x="1.5" y="1.5" width="509" height="509" rx="112.5" stroke="url(#border-grad)" stroke-width="3" />
+  <circle id="readiness-track" cx="256" cy="256" r="148" stroke="#FFFFFF" stroke-opacity="0.09" stroke-width="34" />
+  <path id="readiness-arc" d="M 256 108 A 148 148 0 1 1 127.83 182" stroke="url(#ring-grad)" stroke-width="34" stroke-linecap="round" />
+  <g id="pulse-line" filter="url(#pulse-glow)">
+    <path d="M 170 268 L 202 268 L 232 196 L 272 312 L 302 232 L 342 232" stroke="url(#pulse-grad)" stroke-width="22" stroke-linecap="round" stroke-linejoin="round" />
+  </g>
+</svg>
