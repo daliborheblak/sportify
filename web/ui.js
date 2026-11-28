@@ -65,6 +65,7 @@ const ICONS = {
   logout: '<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/>',
   warn: '<path d="M12 3l9.5 17h-19zM12 10v4M12 17h.01"/>',
+  thumb: '<path d="M7 11v9H4v-9zM7 11l4-8a2 2 0 012 2v4h5.5a2 2 0 012 2.3l-1.2 7A2 2 0 0117.3 20H7"/>',
 };
 function icon(name, size = 20, cls = '') {
   const e = document.createElementNS(NS, 'svg');
@@ -292,7 +293,7 @@ function drawBars(plot, readout, cfg) {
   });
   const avg = cfg.data.reduce((a, d) => a + (d.value || 0), 0) / n;
   svg.append(s('line', { class: 'avgline', x1: CM.l, x2: W - CM.r, y1: y(avg), y2: y(avg) }));
-  const summary = () => readout.replaceChildren(h('b', {}, cfg.fmt(avg)), h('span', {}, cfg.avgLabel || 'průměr období'));
+  const summary = () => (cfg.quiet ? readout.replaceChildren(h('span', {}, 'Přejeď prstem po grafu a uvidíš hodnoty')) : readout.replaceChildren(h('b', {}, cfg.fmt(avg)), h('span', {}, cfg.avgLabel || 'průměr období')));
   summary();
   scrubber(svg, W, xs, (i) => {
     bars.forEach((b, j) => b && b.classList.toggle('on', j === i));
@@ -344,7 +345,8 @@ function drawLine(plot, readout, cfg) {
   svg.append(mark);
   const summary = () => {
     mark.setAttribute('cx', x(last)); mark.setAttribute('cy', y(last.value));
-    readout.replaceChildren(h('b', {}, cfg.fmt(avg)), h('span', {}, `průměr · poslední ${cfg.fmt(last.value)}`));
+    if (cfg.quiet) readout.replaceChildren(h('span', {}, `Poslední ${cfg.fmt(last.value)} · přejeď prstem po grafu`));
+    else readout.replaceChildren(h('b', {}, cfg.fmt(avg)), h('span', {}, `průměr · poslední ${cfg.fmt(last.value)}`));
   };
   summary();
   scrubber(svg, W, valid.map(x), (i) => {
@@ -363,9 +365,9 @@ function makeTable(t) {
     h('tbody', {}, t.rows.map((r) => h('tr', {}, r.map((c, i) => h('td', { class: cls(i) }, c))))));
 }
 // Karta s grafem. Každý graf má i tabulku (pro přesné hodnoty a čtečku obrazovky).
-function chartCard({ title, ic, info, draw, table }) {
+function chartCard({ title, ic, info, draw, table, tone }) {
   const readout = h('div', { class: 'readout', 'aria-live': 'polite' });
-  const plot = h('div', { class: 'plot' });
+  const plot = h('div', { class: `plot ${tone || ''}` });
   const tbl = h('div', { class: 'tbl', hidden: true }, makeTable(table));
   const toggle = h('button', { type: 'button', class: 'chart-toggle', 'aria-pressed': 'false' }, 'Tabulka');
   toggle.addEventListener('click', () => {
@@ -375,18 +377,18 @@ function chartCard({ title, ic, info, draw, table }) {
     toggle.textContent = showTable ? 'Graf' : 'Tabulka';
     if (!showTable) draw(plot, readout);
   });
-  const card = h('section', { class: 'card chart-card' },
-    h('div', { class: 'card-h' }, h('h2', {}, ic && icon(ic, 18), title, infoBtn(title, info)), toggle), readout, plot, tbl);
+  const card = h('section', { class: 'card stack chart-card' },
+    h('div', { class: 'card-h' }, h('h2', { class: 'h2', style: 'display:flex;align-items:center;gap:6px' }, title, infoBtn(title, info)), toggle), readout, plot, tbl);
   let lastW = 0;
   new ResizeObserver(() => { if (!plot.hidden && plot.clientWidth !== lastW) { lastW = plot.clientWidth; draw(plot, readout); } }).observe(plot);
   return card;
 }
 
-// Prstenec skóre 0 až 100.
+// Prstenec skóre 0 až 100 (v tmavé hlavní kartě).
 function ring(score, tone, label) {
-  const R = 44, C = 2 * Math.PI * R;
-  const fg = s('circle', { class: `fg ${tone}`, cx: 50, cy: 50, r: R, fill: 'none', 'stroke-width': 9, 'stroke-dasharray': C, 'stroke-dashoffset': C });
-  const svg = s('svg', { viewBox: '0 0 100 100', 'aria-hidden': 'true' }, s('circle', { class: 'bg', cx: 50, cy: 50, r: R, fill: 'none', 'stroke-width': 9 }), fg);
+  const R = 42, C = 2 * Math.PI * R;
+  const fg = s('circle', { class: `fg ${tone}`, cx: 50, cy: 50, r: R, fill: 'none', 'stroke-width': 10, 'stroke-dasharray': C, 'stroke-dashoffset': C });
+  const svg = s('svg', { viewBox: '0 0 100 100', 'aria-hidden': 'true' }, s('circle', { class: 'bg', cx: 50, cy: 50, r: R, fill: 'none', 'stroke-width': 10 }), fg);
   requestAnimationFrame(() => requestAnimationFrame(() => fg.setAttribute('stroke-dashoffset', C * (1 - Math.max(0, Math.min(100, score)) / 100))));
-  return h('div', { class: 'ring', role: 'img', 'aria-label': `${label}: ${score} ze 100` }, svg, h('div', { class: 'rv' }, h('b', {}, String(score)), h('span', {}, label)));
+  return h('div', { class: 'ring', role: 'img', 'aria-label': `${label}: ${score} ze 100` }, svg, h('div', { class: 'rv' }, String(score)));
 }
