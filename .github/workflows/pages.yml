@@ -38,7 +38,7 @@ jobs:
             '{supabaseUrl: $url, supabaseKey: $key}' | sed '1s/^/window.SPORTIFY_CONFIG = /; $s/$/;/' > web/config.js
           # Nová verze souborů, aby iPhone nedržel staré z mezipaměti.
           v="${VERSION:0:8}"
-          sed -i -E "s#(href|src)=\"(style\.css|config\.js|data\.js|app\.js)\"#\1=\"\2?v=$v\"#g" web/index.html
+          sed -i -E "s#(href|src)=\"(style\.css|config\.js|data\.js|ui\.js|app\.js)\"#\1=\"\2?v=$v\"#g" web/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:

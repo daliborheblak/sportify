@@ -216,7 +216,7 @@ class FrontendTest(unittest.TestCase):
             self.skipTest("Node není nainstalovaný")
 
     def test_scripts_parse(self):
-        for name in ("data.js", "app.js", "config.js"):
+        for name in ("data.js", "ui.js", "app.js", "config.js"):
             r = subprocess.run([self.node, "--check", str(ROOT / "web" / name)], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, f"{name}: {r.stderr}")
 
