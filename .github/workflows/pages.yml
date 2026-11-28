@@ -1,0 +1,47 @@
+# Nasadí složku web na GitHub Pages. Spustí se po každé změně ve web/ na větvi main.
+name: Web
+
+on:
+  push:
+    branches: [main]
+    paths: ["web/**", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Nastavení Supabase a verze souborů
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          VERSION: ${{ github.sha }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_KEY" ]; then
+            echo "::error::Chybí proměnné repozitáře SUPABASE_URL nebo SUPABASE_PUBLISHABLE_KEY (Settings > Secrets and variables > Actions > Variables)."
+            exit 1
+          fi
+          jq -n --arg url "$SUPABASE_URL" --arg key "$SUPABASE_KEY" \
+            '{supabaseUrl: $url, supabaseKey: $key}' | sed '1s/^/window.SPORTIFY_CONFIG = /; $s/$/;/' > web/config.js
+          # Nová verze souborů, aby iPhone nedržel staré z mezipaměti.
+          v="${VERSION:0:8}"
+          sed -i -E "s#(href|src)=\"(style\.css|config\.js|data\.js|app\.js)\"#\1=\"\2?v=$v\"#g" web/index.html
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: web
+      - id: deployment
+        uses: actions/deploy-pages@v4
