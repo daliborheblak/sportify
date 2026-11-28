@@ -264,6 +264,8 @@ def import_db(path: Path) -> int:
             dbmod.init_db()           # doplní tabulky, které starší databáze ještě neměla
             counts = {}
             for table in KEYS:
+                if table == "sync_log":
+                    continue   # čísla záznamů by se srazila s historií synchronizací v cloudu, stará historie není potřeba
                 cols = _columns(conn, table)
                 rows = [dict(zip(cols, tuple(r))) for r in conn.execute(f"SELECT * FROM {table}")]
                 if rows:
@@ -271,10 +273,20 @@ def import_db(path: Path) -> int:
                 counts[table] = len(rows)
             for t, n in counts.items():
                 print(f"{t}: {n}")
-            push_snapshots(sb, conn, date.today())
         finally:
             conn.close()
             src.close()
+        # Výpočty z toho, co je teď v Supabase (stará data plus to, co už stáhla synchronizace).
+        fresh = Path(tmp) / "fresh"
+        fresh.mkdir()
+        _use_workdir(fresh)
+        dbmod.init_db()
+        conn = dbmod.connect()
+        try:
+            pull(sb, conn)
+            push_snapshots(sb, conn, date.today())
+        finally:
+            conn.close()
     print("Hotovo. Počty řádků porovnej v Supabase (Table Editor).")
     return 0
 
