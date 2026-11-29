@@ -10,7 +10,7 @@ Koncept viz [CONCEPT.md](CONCEPT.md). Data se čtou z oficiálního
 |---|---|---|
 | Web ([web](web)) | GitHub Pages | statická stránka, na iPhonu přidaná na plochu jako aplikace |
 | Databáze ([supabase/schema.sql](supabase/schema.sql)) | Supabase | data, přihlášení, zabezpečení řádků (RLS), týdenní zálohy |
-| Synchronizace ([app/cloud.py](app/cloud.py)) | GitHub Actions, každou hodinu | stáhne data z Garminu, spočítá doporučení a profil, uloží do Supabase |
+| Synchronizace ([app/cloud.py](app/cloud.py)) | GitHub Actions, každou hodinu ji spouští Supabase ([supabase/cron.sql](supabase/cron.sql)) | stáhne data z Garminu, spočítá doporučení a profil, uloží do Supabase |
 | Tlačítko Synchronizovat ([supabase/functions/sync](supabase/functions/sync/index.ts)) | Supabase Edge Function | spustí synchronizaci na GitHubu hned |
 
 Výpočty (skóre, trenér, profil) zůstaly v Pythonu. Synchronizace si data na chvíli stáhne do dočasné SQLite,
@@ -60,6 +60,9 @@ Vypíše počty řádků. Porovnej je v Supabase (**Table Editor**). Pak secret 
 2. V Supabase **Edge Functions > Deploy a new function > Via Editor**, název `sync`,
    vlož [supabase/functions/sync/index.ts](supabase/functions/sync/index.ts) a nasaď.
 3. **Edge Functions > Secrets**: `GITHUB_TOKEN` (token z bodu 1) a `GITHUB_REPO` (`uživatel/Sportify`).
+4. **SQL Editor**: ulož stejný token do trezoru (`select vault.create_secret('…', 'github_token');`)
+   a spusť [supabase/cron.sql](supabase/cron.sql). Supabase pak každou hodinu spustí synchronizaci na GitHubu.
+   Plánované běhy samotného GitHubu jsou nespolehlivé, v `sync.yml` zůstávají jen jako záloha každých 6 hodin.
 
 ### 5. iPhone
 
@@ -74,10 +77,11 @@ a přihlášení si pamatuje.
 | Synchronizace selhala | GitHub pošle e-mail, detail je v **Actions > Synchronizace** |
 | Starší historie | **Actions > Synchronizace > Run workflow**, pole dní např. `365` |
 | Záloha | jednou týdně do soukromého úložiště Supabase (**Storage > backups**), drží se 8 posledních. Je to soubor SQLite. |
-| Plánované běhy se zastavily | GitHub je vypne po 60 dnech bez commitu do repozitáře. Zapni je v **Actions > Synchronizace** |
+| Synchronizace neběží každou hodinu | v Supabase zkontroluj `select * from cron.job_run_details order by start_time desc limit 5;` a odpovědi GitHubu v `net._http_response` (204 je v pořádku). Vypršel-li token, vyměň ho v trezoru i ve funkci sync |
+| Záložní plán na GitHubu se zastavil | GitHub ho vypne po 60 dnech bez commitu. Zapni ho v **Actions > Synchronizace** |
 | Supabase projekt usnul | zdarma se uspí po týdnu bez provozu, hodinová synchronizace tomu brání. Probudit jde v dashboardu |
 
-Plánované běhy GitHub občas zpozdí o desítky minut. Průběh tepu a tempa se u starších aktivit stahuje postupně,
+Průběh tepu a tempa se u starších aktivit stahuje postupně,
 15 aktivit za synchronizaci.
 
 ## Vývoj

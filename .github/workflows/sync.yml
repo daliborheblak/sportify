@@ -1,11 +1,12 @@
-# Každou hodinu stáhne nová data z Garminu, přepočítá doporučení a uloží vše do Supabase.
-# Spustit ručně jde v záložce Actions (Run workflow) nebo tlačítkem Synchronizovat v aplikaci.
+# Stáhne nová data z Garminu, přepočítá doporučení a uloží vše do Supabase.
+# Každou hodinu ji spouští Supabase (supabase/cron.sql), plán níže je jen záloha: GitHub plánované běhy
+# často zpozdí nebo vynechá. Ručně jde spustit v záložce Actions (Run workflow) nebo tlačítkem v aplikaci.
 # Logy jsou u veřejného repozitáře veřejné, skript proto vypisuje jen počty a popis chyb.
 name: Synchronizace
 
 on:
   schedule:
-    - cron: "17 * * * *"
+    - cron: "37 */6 * * *"   # záloha, kdyby hodinové spouštění ze Supabase vypadlo
   workflow_dispatch:
     inputs:
       days:
