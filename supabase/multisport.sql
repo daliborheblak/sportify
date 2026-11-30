@@ -23,6 +23,14 @@ end $$;
 drop trigger if exists multisport_limit on multisport;
 create trigger multisport_limit before insert on multisport for each row execute function public.multisport_limit();
 
+-- Kontrola vlastníka (stejná jako v schema.sql). Kdyby v databázi chyběla, vytvoří se tady.
+create or replace function public.is_owner() returns boolean
+language sql stable security definer set search_path = public as $$
+    select exists (select 1 from public.owners where user_id = auth.uid());
+$$;
+revoke all on function public.is_owner() from public, anon;
+grant execute on function public.is_owner() to authenticated;
+
 alter table public.multisport enable row level security;
 revoke all on public.multisport from anon, authenticated;
 grant all on public.multisport to service_role;
