@@ -87,15 +87,18 @@ function planChips(plan) {
 
 function heroCard(t) {
   const r = t.readiness, rec = t.recommendation, fb = t.feedback || {};
-  const card = h('section', { class: 'hero' });
-  if (r.score == null) card.append(h('div', {}, h('p', { class: 'eyebrow' }, 'Připravenost'), h('p', { class: 'lead', style: 'margin-top:6px' }, r.advice)));
+  const hasScore = r.score != null;
+  const card = h('section', { class: `hero${hasScore ? ' tappable' : ''}` });
+  // Vlevo jen skóre, vedle plán na dnes. Klepnutí kamkoli do karty (mimo tlačítka) otevře vysvětlení skóre.
+  const planHead = h('span', { class: 'ready-txt' },
+    h('span', { class: 'eyebrow' }, 'Plán na dnes'),
+    h('span', { class: 'plan-title' }, rec ? rec.title : (r.headline || scoreLabel(r.score))));
+  if (!hasScore) card.append(h('div', {}, h('p', { class: 'eyebrow' }, 'Připravenost'), h('p', { class: 'lead', style: 'margin-top:6px' }, r.advice)), rec && planHead);
   else {
-    card.append(h('button', { type: 'button', class: 'ready', onclick: () => readinessSheet(r), 'aria-label': `Připravenost ${r.score} ze 100. Zobrazit proč` },
-      ring(r.score, scoreTone(r.score), 'Připravenost'),
-      h('span', { class: 'ready-txt' },
-        h('span', { class: 'eyebrow' }, 'Připravenost'),
-        h('span', { class: 'headline' }, r.headline || scoreLabel(r.score)),
-        h('span', { class: 'more' }, 'Proč tohle skóre ›'))));
+    card.append(h('button', { type: 'button', class: 'ready', onclick: () => readinessSheet(r),
+      'aria-label': `Připravenost ${r.score} ze 100${rec ? `, plán na dnes: ${rec.title}` : ''}. Zobrazit vysvětlení skóre` },
+      ring(r.score, scoreTone(r.score), 'Připravenost'), planHead));
+    card.addEventListener('click', (e) => { if (!e.target.closest('button, a')) readinessSheet(r); });
   }
   if (!rec) return card;
   const act = async (el, path, body, msg) => {
@@ -111,10 +114,8 @@ function heroCard(t) {
   };
   const unwell = h('button', { type: 'button', class: 'hero-link', 'aria-pressed': String(Boolean(t.unwell)) }, t.unwell ? 'Necítíš se dobře · vrátit běžné doporučení' : 'Necítím se dobře');
   unwell.addEventListener('click', () => act(unwell, '/api/unwell', { on: !t.unwell }, t.unwell ? 'Doporučení je zase podle dat.' : 'Dnes odpočívej. Doporučení je změněné na odpočinek.'));
-  card.append(h('div', { class: 'divider' }),
+  card.append(
     h('div', { style: 'display:flex;flex-direction:column;gap:12px' },
-      h('span', { class: 'eyebrow' }, 'Plán na dnes'),
-      h('h2', { class: 'plan-title' }, rec.title),
       planChips(rec.plan),
       h('div', { class: 'hero-actions', style: 'margin-top:4px' },
         h('button', { type: 'button', class: 'hero-btn', onclick: () => recSheet(rec) }, 'Jak na to a proč'), thumb(true), thumb(false)),
@@ -395,9 +396,124 @@ async function viewActivities() {
     root.replaceChildren(...[summary, pills, cat === 'strength' && strengthProgressCard(strengthRows), list].flat(Infinity).filter(Boolean));
   }
   paint();
-  return [largeTitle('Aktivity', { aside: `${yearCount} za rok` }),
+  return [largeTitle('Aktivity', { kicker: `${yearCount} za poslední rok`, right: multisportBadge() }),
     h('div', { class: 'sticky-seg' }, seg(ACT_PERIODS, actState.period, (v) => { actState.period = v; actState.shown = ACT_PAGE; store.set('sportify_act_period', String(v)); paint(); }, 'Období')),
     root];
+}
+
+/* ---------- Multisport: vstupy za měsíc ---------- */
+const MS_IN = ['v lednu', 'v únoru', 'v březnu', 'v dubnu', 'v květnu', 'v červnu', 'v červenci', 'v srpnu', 'v září', 'v říjnu', 'v listopadu', 'v prosinci'];
+const msMonth = () => isoDaysAgo(0).slice(0, 7);
+const msShift = (month, by) => { const [y, m] = month.split('-').map(Number); return isoOf(new Date(y, m - 1 + by, 1)).slice(0, 7); };
+const msName = (month) => { const [y, m] = month.split('-').map(Number); const d = new Date(y, m - 1, 1);
+  return cap(d.toLocaleDateString('cs-CZ', y === new Date().getFullYear() ? { month: 'long' } : { month: 'long', year: 'numeric' })); };
+const vstupu = (n) => (n === 1 ? 'vstup' : n >= 2 && n <= 4 ? 'vstupy' : 'vstupů');
+
+// Kolečko rozdělené na díly podle limitu. Každý využitý vstup obarví jeden díl.
+function msRing(used, limit, size) {
+  const R = 40, gap = limit > 1 ? 14 : 0, seg = 360 / limit;
+  const pt = (deg) => { const a = (deg - 90) * Math.PI / 180; return `${(50 + R * Math.cos(a)).toFixed(2)} ${(50 + R * Math.sin(a)).toFixed(2)}`; };
+  const arcs = Array.from({ length: limit }, (_, i) => {
+    const a0 = i * seg + gap / 2, a1 = (i + 1) * seg - gap / 2;
+    return s('path', { d: `M ${pt(a0)} A ${R} ${R} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${pt(a1)}`, class: i < used ? 'on' : '' });
+  });
+  return h('span', { class: `ms-ring${used >= limit ? ' full' : ''}`, style: `width:${size}px;height:${size}px` },
+    s('svg', { viewBox: '0 0 100 100', 'aria-hidden': 'true' }, arcs),
+    h('span', { class: 'ms-val' }, String(used), h('small', {}, `/${limit}`)));
+}
+
+// Malé kolečko vpravo nahoře v Aktivitách. Načte se samo, aby nebrzdilo seznam aktivit.
+function multisportBadge() {
+  const btn = h('button', { type: 'button', class: 'ms-badge', 'aria-label': 'Multisport: načítám vstupy', onclick: () => multisportSheet(btn) },
+    msRing(0, 4, 46), h('span', { class: 'ms-cap' }, 'Multisport'));
+  refreshMsBadge(btn);
+  return btn;
+}
+async function refreshMsBadge(btn) {
+  try {
+    const d = await api(`/api/multisport?month=${msMonth()}`);
+    const used = d.visits.length, mi = Number(d.month.slice(5, 7)) - 1;
+    btn.replaceChildren(msRing(used, d.limit, 46), h('span', { class: 'ms-cap' }, 'Multisport'));
+    btn.setAttribute('aria-label', `Multisport: využito ${used} ze ${d.limit} vstupů ${MS_IN[mi]}. Otevřít přehled`);
+  } catch {
+    btn.replaceChildren(h('span', { class: 'ms-ring err', style: 'width:46px;height:46px' }, icon('warn', 18)), h('span', { class: 'ms-cap' }, 'Multisport'));
+    btn.setAttribute('aria-label', 'Multisport: vstupy se nepodařilo načíst. Otevřít přehled');
+  }
+}
+
+function multisportSheet(badge) {
+  const sh = sheet('Multisport', h('p', { class: 'note' }, 'Načítám…'));
+  let month = msMonth();
+  const busy = (el, on) => { el.disabled = on; };
+
+  async function add(day, el) {
+    busy(el, true);
+    try {
+      await api('/api/multisport', { method: 'POST', body: JSON.stringify({ day }) });
+      toast('Vstup zapsán.');
+      await load();
+      if (badge) refreshMsBadge(badge);
+    } catch (e) { toast(e instanceof UserError ? e.message : 'Nepodařilo se uložit. Zkontroluj připojení.', 5000); busy(el, false); }
+  }
+  async function remove(v, el) {
+    if (!confirm(`Smazat vstup ze dne ${parseDay(v.day).toLocaleDateString('cs-CZ', { day: 'numeric', month: 'long' })}?`)) return;
+    busy(el, true);
+    try {
+      await api(`/api/multisport/${v.id}`, { method: 'DELETE' });
+      toast('Vstup smazán.');
+      await load();
+      if (badge) refreshMsBadge(badge);
+    } catch { toast('Nepodařilo se smazat. Zkontroluj připojení.'); busy(el, false); }
+  }
+
+  async function load() {
+    let d;
+    try { d = await api(`/api/multisport?month=${month}`); } catch (e) {
+      sh.body.replaceChildren(h('p', { class: 'sheet-text' }, e instanceof UserError ? e.message : `Vstupy se nepodařilo načíst. ${e.message}`));
+      return;
+    }
+    const used = d.visits.length, left = d.limit - used, mi = Number(month.slice(5, 7)) - 1;
+    const isNow = month === msMonth();
+    const today = isoDaysAgo(0);
+    const nav = h('div', { class: 'ms-nav' },
+      h('button', { type: 'button', class: 'icon-btn round', 'aria-label': 'Předchozí měsíc', onclick: () => { month = msShift(month, -1); load(); } }, icon('back', 18)),
+      h('span', { class: 'ms-month' }, msName(month)),
+      h('button', { type: 'button', class: 'icon-btn round', 'aria-label': 'Další měsíc', disabled: isNow, onclick: () => { month = msShift(month, 1); load(); } }, icon('chevron', 18)));
+    const status = left > 0
+      ? `${left === 1 ? 'Zbývá' : 'Zbývají'} ${left} ${vstupu(left)}.`
+      : isNow ? `Všechny vstupy jsou využité. Nové přibudou 1. ${['ledna', 'února', 'března', 'dubna', 'května', 'června', 'července', 'srpna', 'září', 'října', 'listopadu', 'prosince'][(mi + 1) % 12]}.`
+        : 'Všechny vstupy byly využité.';
+    const summary = h('div', { class: 'ms-summary' }, msRing(used, d.limit, 132),
+      h('p', { class: 'ms-line' }, `Využito ${used} ze ${d.limit} vstupů ${MS_IN[mi]}`),
+      h('p', { class: 'note' }, status));
+
+    // Zápis: hlavní tlačítko pro dnešek, menší volba pro jiný den (když se zapomene).
+    let actions;
+    if (left <= 0) actions = h('div', { class: 'ms-locked' }, icon('lock', 16), 'Měsíc je vyčerpaný, další vstup zapsat nejde.');
+    else if (month > today.slice(0, 7)) actions = null;
+    else {
+      const last = isNow ? today : isoOf(new Date(Number(month.slice(0, 4)), mi + 1, 0));
+      const date = h('input', { type: 'date', class: 'ms-date', value: last, min: `${month}-01`, max: last, 'aria-label': 'Den vstupu' });
+      const other = h('div', { class: 'ms-other', hidden: isNow }, date,
+        h('button', { type: 'button', class: 'btn tinted', onclick: (e) => { if (date.value) add(date.value, e.currentTarget); } }, 'Zapsat'));
+      actions = h('div', { class: 'ms-actions' },
+        isNow && h('button', { type: 'button', class: 'btn primary block', onclick: (e) => add(today, e.currentTarget) }, icon('plus', 18), 'Využil jsem vstup dnes'),
+        isNow && h('button', { type: 'button', class: 'link', style: 'align-self:center', onclick: (e) => { other.hidden = false; e.currentTarget.remove(); } }, 'Zapsat jiný den'),
+        other);
+    }
+
+    const list = d.visits.length
+      ? h('div', { class: 'list' }, d.visits.map((v) => h('div', { class: 'row' },
+          h('span', { class: 'ms-dot' }, icon('check', 16)),
+          h('span', { style: 'flex:1;min-width:0;display:flex;flex-direction:column;gap:2px' },
+            h('span', { style: 'font-weight:600' }, cap(parseDay(v.day).toLocaleDateString('cs-CZ', { weekday: 'long', day: 'numeric', month: 'long' }))),
+            h('span', { class: 'note' }, `zapsáno ${whenOf(v.created_at)}`)),
+          h('button', { type: 'button', class: 'icon-btn round ms-del', 'aria-label': `Smazat vstup ze dne ${dayLabel(v.day)}`, onclick: (e) => remove(v, e.currentTarget) }, icon('trash', 17)))))
+      : h('div', { class: 'list' }, h('p', { class: 'empty' }, `${msName(month)}: zatím žádný vstup.`));
+
+    sh.body.replaceChildren(...[nav, summary, actions, h('h3', { class: 'h2' }, 'Zapsané vstupy'), list].filter(Boolean));
+  }
+  load();
 }
 
 /* ---------- detail aktivity ---------- */

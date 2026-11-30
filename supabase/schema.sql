@@ -116,6 +116,25 @@ create table if not exists user_profile (
     key   text primary key,
     value text not null
 );
+-- vstupy na kartu Multisport (studentská karta má 4 vstupy za kalendářní měsíc)
+create table if not exists multisport (
+    id         bigint generated always as identity primary key,
+    day        date not null,
+    created_at timestamptz not null default now()
+);
+create index if not exists multisport_day on multisport (day);
+create or replace function public.multisport_limit() returns trigger
+language plpgsql set search_path = public as $$
+begin
+    if (select count(*) from multisport
+        where day >= date_trunc('month', new.day)::date
+          and day < (date_trunc('month', new.day) + interval '1 month')::date) >= 4 then
+        raise exception 'multisport_limit: v tomto měsíci jsou už všechny 4 vstupy využité';
+    end if;
+    return new;
+end $$;
+drop trigger if exists multisport_limit on multisport;
+create trigger multisport_limit before insert on multisport for each row execute function public.multisport_limit();
 
 -- --- jen pro synchronizaci (cache tokenu Garminu), z aplikace nečitelné ---------
 create table if not exists job_state (
@@ -141,7 +160,7 @@ declare
     t text;
     read_only text[] := array['daily_summary', 'sleep', 'hrv', 'activities', 'exercise_summaries',
                               'activity_series', 'sync_log', 'snapshots'];
-    writable  text[] := array['feedback', 'goals', 'unwell', 'user_profile'];
+    writable  text[] := array['feedback', 'goals', 'unwell', 'user_profile', 'multisport'];
 begin
     foreach t in array read_only || writable || array['job_state', 'owners'] loop
         execute format('alter table public.%I enable row level security', t);

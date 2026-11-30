@@ -78,6 +78,7 @@ a přihlášení si pamatuje.
 | Starší historie | **Actions > Synchronizace > Run workflow**, pole dní např. `365` |
 | Záloha | jednou týdně do soukromého úložiště Supabase (**Storage > backups**), drží se 8 posledních. Je to soubor SQLite. |
 | Synchronizace neběží každou hodinu | v Supabase zkontroluj `select * from cron.job_run_details order by start_time desc limit 5;` a odpovědi GitHubu v `net._http_response` (204 je v pořádku). Vypršel-li token, vyměň ho v trezoru i ve funkci sync |
+| Multisport hlásí chybějící tabulku | v Supabase spusť v **SQL Editoru** [supabase/multisport.sql](supabase/multisport.sql) (jednou, opakování nevadí) |
 | Záložní plán na GitHubu se zastavil | GitHub ho vypne po 60 dnech bez commitu. Zapni ho v **Actions > Synchronizace** |
 | Supabase projekt usnul | zdarma se uspí po týdnu bez provozu, hodinová synchronizace tomu brání. Probudit jde v dashboardu |
 

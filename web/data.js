@@ -14,7 +14,8 @@ const SportifyData = (() => {
   const STALE_AFTER_HOURS = 6;
   const GOAL_LIMITS = { sessions: [1, 14], run_km: [1, 300], strength: [1, 14] };
   const USER_GOALS = { build_muscle: 'Nabrat svaly', lose_fat: 'Shodit tuk', gain_weight: 'Přibrat na váze', lose_weight: 'Zhubnout' };
-  const USER_SEXES = { male: 'Muž', female: 'Žena' };
+  const MULTISPORT_LIMIT = 4;   // studentská karta: 4 vstupy za kalendářní měsíc (stejné číslo hlídá i databáze)
+  const USER_SEXES ={ male: 'Muž', female: 'Žena' };
   const USER_LIMITS = { height_cm: [120, 230], weight_kg: [30, 250] };
   const USER_KEYS = ['birth_year', 'sex', 'height_cm', 'weight_kg', 'goal'];
   const COLS = {
@@ -157,6 +158,18 @@ const SportifyData = (() => {
       throw new Error(`Synchronizaci se nepodařilo spustit: ${detail}`);
     }
   }
+  // Multisport: srozumitelné chyby pro chybějící tabulku a pro pojistku limitu v databázi.
+  async function multisport(query) {
+    try { return await run(query); } catch (e) {
+      if (/multisport_limit/.test(e.message)) throw new UserError(`V tomto měsíci jsou už všechny ${MULTISPORT_LIMIT} vstupy využité.`);
+      if (/multisport/.test(e.message) && /(schema cache|does not exist)/.test(e.message)) {
+        throw new UserError('V Supabase zatím chybí tabulka pro Multisport. Spusť v SQL Editoru soubor supabase/multisport.sql.');
+      }
+      throw e;
+    }
+  }
+  const nextMonth = (month) => { const [y, mo] = month.split('-').map(Number); return isoDay(new Date(y, mo, 1)); };
+
   // Po změně profilu se doporučení přepočítá při synchronizaci. Selhání nevadí, proběhne do hodiny i tak.
   const recompute = () => triggerSync(2).catch(() => {});
 
@@ -217,6 +230,25 @@ const SportifyData = (() => {
         if (!(target >= lo && target <= hi)) throw new UserError(`Cíl musí být mezi ${lo} a ${hi}`);
         await run(sb.from('goals').upsert({ key, target }));
       }
+      return null;
+    }
+    if (p === '/api/multisport') {
+      if (method === 'POST') {
+        const day = body && body.day;
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(day || '') || day > localToday()) throw new UserError('Vyber den, který už proběhl.');
+        const month = day.slice(0, 7);
+        const used = await multisport(sb.from('multisport').select('id').gte('day', `${month}-01`).lt('day', nextMonth(month)));
+        if (used.length >= MULTISPORT_LIMIT) throw new UserError(`V tomto měsíci jsou už všechny ${MULTISPORT_LIMIT} vstupy využité.`);
+        await multisport(sb.from('multisport').insert({ day }));
+        return null;
+      }
+      const month = /^\d{4}-\d{2}$/.test(q.get('month') || '') ? q.get('month') : localToday().slice(0, 7);
+      const visits = await multisport(sb.from('multisport').select('id, day, created_at')
+        .gte('day', `${month}-01`).lt('day', nextMonth(month)).order('day').order('created_at'));
+      return { month, limit: MULTISPORT_LIMIT, visits };
+    }
+    if ((m = p.match(/^\/api\/multisport\/(\d+)$/)) && method === 'DELETE') {
+      await multisport(sb.from('multisport').delete().eq('id', Number(m[1])));
       return null;
     }
     if ((m = p.match(/^\/api\/(daily|sleep|hrv)$/))) {

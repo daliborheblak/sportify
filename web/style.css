@@ -168,6 +168,8 @@ main { max-width: 720px; margin: 0 auto; padding: 0 20px; }
 .ready-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .ready-txt .headline { font-family: var(--font-num); font-size: 21px; font-weight: 600; line-height: 1.15; }
 .ready-txt .more { font-size: 14px; color: var(--hero-accent); }
+.ready-txt .plan-title { font-size: 24px; overflow-wrap: anywhere; }
+.hero.tappable { cursor: pointer; }
 .plan-title { font-family: var(--font-num); font-size: 28px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.1; }
 .plan { display: flex; flex-wrap: wrap; gap: 8px; }
 .plan-chip { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; background: var(--hero-2); color: var(--hero-ink); font-size: 14px; font-weight: 600; border: 0; cursor: pointer; }
@@ -465,3 +467,28 @@ dialog.login h2 { font-family: var(--font-num); font-size: 28px; font-weight: 70
 @media (min-width: 700px) {
   .tiles.auto { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+
+/* ---------- Multisport ---------- */
+.ms-badge { display: flex; flex-direction: column; align-items: center; gap: 2px; border: 0; background: none; padding: 0; color: inherit; cursor: pointer; flex: none; }
+.ms-badge:active { opacity: .6; }
+.ms-cap { font-size: 11px; font-weight: 600; color: var(--muted); letter-spacing: .02em; }
+.ms-ring { position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.ms-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ms-ring path { fill: none; stroke: var(--fill-2); stroke-width: 11; transition: stroke .3s; }
+.ms-ring path.on { stroke: var(--accent); }
+.ms-ring.err { color: var(--muted); border-radius: 50%; border: 5px solid var(--fill-2); box-sizing: border-box; }
+.ms-val { position: relative; font-family: var(--font-num); font-weight: 700; font-size: 15px; line-height: 1; }
+.ms-val small { font-size: .62em; font-weight: 600; color: var(--muted); }
+.ms-summary .ms-val { font-size: 40px; }
+.ms-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ms-month { font-family: var(--font-num); font-size: 18px; font-weight: 600; }
+.ms-summary { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; padding: 4px 0; }
+.ms-summary .ms-ring { margin-bottom: 8px; }
+.ms-line { font-size: 17px; font-weight: 600; }
+.ms-actions { display: flex; flex-direction: column; gap: 8px; }
+.ms-other { display: flex; gap: 8px; }
+.ms-other[hidden] { display: none; }
+.ms-date { flex: 1; min-width: 0; min-height: 44px; border-radius: 14px; border: 1px solid var(--sep); background: var(--card); color: var(--ink); font: inherit; padding: 8px 12px; }
+.ms-locked { display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--muted); font-size: 15px; padding: 12px; border-radius: 14px; background: var(--fill); }
+.ms-dot { width: 30px; height: 30px; border-radius: 15px; background: var(--accent-soft); color: var(--accent); display: flex; align-items: center; justify-content: center; flex: none; }
+.ms-del { color: var(--muted); background: none; }
