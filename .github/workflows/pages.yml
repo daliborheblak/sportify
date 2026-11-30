@@ -1,4 +1,5 @@
 # Nasadí složku web na GitHub Pages. Spustí se po každé změně ve web/ na větvi main.
+# Když nasazení selže na chybě GitHubu, stačí v Actions > Web dát Re-run jobs.
 name: Web
 
 on:
